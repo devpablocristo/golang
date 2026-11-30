@@ -1,20 +1,21 @@
 # Monolito de inventario en Go
 
-Una API HTTP de inventario en un solo ejecutable, organizada con arquitectura hexagonal.
+Una API de laboratorio en Go para practicar arquitectura hexagonal en un solo ejecutable.
 
-1. [Casos de uso](internal/inventory/usecases.go). Crear, listar, actualizar y borrar ítems. El servicio declara la interfaz `Repository` con las operaciones de persistencia que necesita.
-2. [Adaptadores](internal/inventory/adapters). El adaptador HTTP declara la interfaz con los casos de uso que invoca. Memoria y MySQL implementan `Repository`.
-3. [Arranque](main.go). Elige el almacenamiento y conecta el adaptador HTTP con los casos de uso.
+1. [`inventory.Handler`](internal/inventory/handler.go) declara los casos de uso que invoca y traduce las peticiones y respuestas con los [DTO HTTP](internal/inventory/handler/dto.go).
+2. [`inventory.UseCases`](internal/inventory/usecases.go) define las operaciones del inventario y el puerto `Repository` que consume. El [dominio](internal/inventory/usecases/item.go) define `Item` y sus reglas.
+3. [`inventory.MySQLRepository`](internal/inventory/mysql.go) implementa `Repository` y convierte su [modelo SQL](internal/inventory/mysql/model.go) al tipo de dominio.
+4. [Arranque](cmd/main.go). Conecta el repositorio MySQL con los casos de uso y el handler HTTP. La [configuración inicial](cmd/config.go) lee las variables de entorno y define los valores predeterminados.
 
 ## Probarlo en local
 
-Con Go 1.22.3 o posterior, ejecutá:
+Para ejecutar la API fuera de Docker, usá Go 1.22.3 o posterior, prepará una base MySQL con `init.sql` y configurá `MYSQL_PASSWORD`. Por defecto, la API busca MySQL en `127.0.0.1:3306`. Podés ajustar `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER` y `MYSQL_DATABASE`.
 
 ```sh
-go run .
+go run ./cmd
 ```
 
-La API escucha en `http://127.0.0.1:8080`. Los datos se guardan en memoria y se reinician al detener el proceso.
+La API escucha en `http://127.0.0.1:8080`. Las rutas `/items` y `/mysql/items` acceden al mismo inventario en MySQL.
 
 ```sh
 # Crear un ítem
@@ -36,17 +37,19 @@ curl -sS -X DELETE http://127.0.0.1:8080/items/1
 
 `code` y `title` son obligatorios. El servidor asigna el ID y las fechas. El listado devuelve un objeto indexado por ID, o `{}` cuando está vacío. Pasá el ID de la URL y todos los campos editables en cada `PUT`. Actualizar o borrar un ID inexistente devuelve `404`.
 
-## Guardar los datos en MySQL
+## Desarrollo con Docker
 
-Detené la API local y arrancá Docker Compose:
+Detené la API local antes de levantar el entorno de desarrollo con Make.
 
 ```sh
-docker compose up --build
+make up
 ```
 
-Al guardar código Go, Air recompila y reinicia la API automáticamente. La primera compilación llena la caché de Go y las siguientes usan esa caché. Para ejecutar directamente el binario de la imagen, usá `docker compose -f docker-compose.yml up --build`.
+`make up` inicia la API, MySQL y phpMyAdmin. `make down` detiene los servicios y conserva los datos de MySQL.
 
-La API queda en la misma dirección. MySQL inicializa la tabla automáticamente y conserva los datos en un volumen. Si ya tenés una base inicializada con `init.sql`, podés usarla configurando `MYSQL_HOST` y `MYSQL_PASSWORD` antes de ejecutar Go. También podés ajustar `MYSQL_PORT`, `MYSQL_USER` y `MYSQL_DATABASE`. La guía de MySQL detalla los valores predeterminados. [Configuración de MySQL](doc/mysql/implementacion.md)
+Al guardar código Go, Air recompila y reinicia la API automáticamente. La primera compilación llena la caché de Go y las siguientes la reutilizan.
+
+MySQL inicializa la tabla automáticamente al crear el volumen.
 
 ## Pruebas
 

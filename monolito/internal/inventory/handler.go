@@ -1,4 +1,4 @@
-package httpapi
+package inventory
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"time"
 
+	dto "monolito/internal/inventory/handler"
 	"monolito/internal/inventory/usecases"
 )
 
@@ -20,74 +20,66 @@ type itemUseCases interface {
 	DeleteItem(context.Context, int) error
 }
 
-type handler struct {
+type Handler struct {
 	useCases itemUseCases
+	mux      *http.ServeMux
 }
 
-type itemJSON struct {
-	ID          int       `json:"id"`
-	Code        string    `json:"code"`
-	Title       string    `json:"title"`
-	Description string    `json:"description"`
-	Price       float64   `json:"price"`
-	Stock       int       `json:"stock"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+func NewHandler(useCases itemUseCases) *Handler {
+	h := &Handler{useCases: useCases, mux: http.NewServeMux()}
+	h.mux.HandleFunc("GET /items", h.list)
+	h.mux.HandleFunc("POST /items", h.create)
+	h.mux.HandleFunc("PUT /items/{id}", h.updateItem)
+	h.mux.HandleFunc("DELETE /items/{id}", h.delete)
+	return h
 }
 
-func NewHandler(useCases itemUseCases) http.Handler {
-	h := handler{useCases: useCases}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /items", h.list)
-	mux.HandleFunc("POST /items", h.create)
-	mux.HandleFunc("PUT /items/{id}", h.update)
-	mux.HandleFunc("DELETE /items/{id}", h.delete)
-	return mux
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mux.ServeHTTP(w, r)
 }
 
-func (h handler) list(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	items, err := h.useCases.ListItems(r.Context())
 	if err != nil {
 		writeUseCaseError(w, err)
 		return
 	}
-	response := make(map[int]itemJSON, len(items))
+	response := make(map[int]dto.ItemResponse, len(items))
 	for id, item := range items {
-		response[id] = itemJSON(item)
+		response[id] = dto.NewItemResponse(item)
 	}
 	writeJSON(w, http.StatusOK, response)
 }
 
-func (h handler) create(w http.ResponseWriter, r *http.Request) {
-	item, ok := readItem(w, r)
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	request, ok := readItemRequest(w, r)
 	if !ok {
 		return
 	}
-	if err := h.useCases.CreateItem(r.Context(), item); err != nil {
+	if err := h.useCases.CreateItem(r.Context(), request.Item()); err != nil {
 		writeUseCaseError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, "item saved successfully")
 }
 
-func (h handler) update(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) updateItem(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
 		return
 	}
-	item, ok := readItem(w, r)
+	request, ok := readItemRequest(w, r)
 	if !ok {
 		return
 	}
-	if err := h.useCases.UpdateItem(r.Context(), id, item); err != nil {
+	if err := h.useCases.UpdateItem(r.Context(), id, request.Item()); err != nil {
 		writeUseCaseError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, "item updated successfully")
 }
 
-func (h handler) delete(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
 		return
@@ -108,18 +100,18 @@ func readID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	return int(id), true
 }
 
-func readItem(w http.ResponseWriter, r *http.Request) (usecases.Item, bool) {
+func readItemRequest(w http.ResponseWriter, r *http.Request) (dto.ItemRequest, bool) {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	var item itemJSON
-	if err := decoder.Decode(&item); err != nil {
+	var request dto.ItemRequest
+	if err := decoder.Decode(&request); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid item JSON")
-		return usecases.Item{}, false
+		return dto.ItemRequest{}, false
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		writeError(w, http.StatusBadRequest, "expected one JSON object")
-		return usecases.Item{}, false
+		return dto.ItemRequest{}, false
 	}
-	return usecases.Item(item), true
+	return request, true
 }
 
 func writeUseCaseError(w http.ResponseWriter, err error) {

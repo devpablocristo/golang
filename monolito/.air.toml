@@ -2,7 +2,7 @@ root = "."
 tmp_dir = "../tmp/monolito-air"
 
 [build]
-cmd = "go build -buildvcs=false -o /tmp/monolito-air/inventory ."
+cmd = "go build -buildvcs=false -o /tmp/monolito-air/inventory ./cmd"
 bin = "/tmp/monolito-air/inventory"
 include_ext = ["go", "mod", "sum", "html", "css", "js"]
 exclude_dir = ["doc", "node_modules", "vendor"]
