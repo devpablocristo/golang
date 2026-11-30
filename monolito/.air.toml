@@ -1,0 +1,13 @@
+root = "."
+tmp_dir = "../tmp/monolito-air"
+
+[build]
+cmd = "go build -buildvcs=false -o /tmp/monolito-air/inventory ."
+bin = "/tmp/monolito-air/inventory"
+include_ext = ["go", "mod", "sum", "html", "css", "js"]
+exclude_dir = ["doc", "node_modules", "vendor"]
+exclude_regex = ['_test\.go$']
+poll = true
+poll_interval = 500
+delay = 150
+stop_on_error = true

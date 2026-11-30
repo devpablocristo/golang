@@ -1,0 +1,13 @@
+services:
+  app:
+    build:
+      target: dev
+    init: true
+    volumes:
+      - .:/app:ro
+      - go_build_cache:/root/.cache/go-build
+      - go_module_cache:/go/pkg/mod
+
+volumes:
+  go_build_cache:
+  go_module_cache:
