@@ -2,6 +2,7 @@ package inventory_test
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"monolito/internal/inventory/usecases"
@@ -34,6 +35,10 @@ func (r *repositoryStub) Update(_ context.Context, item usecases.Item) error {
 	item.UpdatedAt = item.CreatedAt.Add(time.Second)
 	r.item = item
 	return nil
+}
+
+func (r *repositoryStub) UpdateStock(context.Context, int, int) error {
+	return errors.New("unexpected stock update in CRUD tests")
 }
 
 func (r *repositoryStub) Delete(_ context.Context, id int) error {

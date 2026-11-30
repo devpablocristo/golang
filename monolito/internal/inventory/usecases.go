@@ -12,6 +12,7 @@ type Repository interface {
 	Create(context.Context, usecases.Item) error
 	List(context.Context) (map[int]usecases.Item, error)
 	Update(context.Context, usecases.Item) error
+	UpdateStock(context.Context, int, int) error
 	Delete(context.Context, int) error
 }
 
@@ -48,6 +49,16 @@ func (s *UseCases) UpdateItem(ctx context.Context, id int, item usecases.Item) e
 	}
 	item.ID = id
 	return s.repository.Update(ctx, item)
+}
+
+func (s *UseCases) UpdateStock(ctx context.Context, id, stock int) error {
+	if !validID(id) {
+		return usecases.ValidationError("invalid item ID")
+	}
+	if stock < 0 || stock > math.MaxInt32 {
+		return usecases.ValidationError("stock is out of range")
+	}
+	return s.repository.UpdateStock(ctx, id, stock)
 }
 
 func (s *UseCases) DeleteItem(ctx context.Context, id int) error {

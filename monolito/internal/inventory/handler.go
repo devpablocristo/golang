@@ -17,6 +17,7 @@ type itemUseCases interface {
 	CreateItem(context.Context, usecases.Item) error
 	ListItems(context.Context) (map[int]usecases.Item, error)
 	UpdateItem(context.Context, int, usecases.Item) error
+	UpdateStock(context.Context, int, int) error
 	DeleteItem(context.Context, int) error
 }
 
@@ -30,6 +31,7 @@ func NewHandler(useCases itemUseCases) *Handler {
 	h.mux.HandleFunc("GET /items", h.list)
 	h.mux.HandleFunc("POST /items", h.create)
 	h.mux.HandleFunc("PUT /items/{id}", h.updateItem)
+	h.mux.HandleFunc("PATCH /items/{id}/stock", h.updateStock)
 	h.mux.HandleFunc("DELETE /items/{id}", h.delete)
 	return h
 }
@@ -79,6 +81,22 @@ func (h *Handler) updateItem(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, "item updated successfully")
 }
 
+func (h *Handler) updateStock(w http.ResponseWriter, r *http.Request) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+	var request dto.StockRequest
+	if !readJSON(w, r, &request) {
+		return
+	}
+	if err := h.useCases.UpdateStock(r.Context(), id, request.Stock); err != nil {
+		writeUseCaseError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, dto.StockResponse{ID: id, Stock: request.Stock})
+}
+
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	id, ok := readID(w, r)
 	if !ok {
@@ -101,17 +119,24 @@ func readID(w http.ResponseWriter, r *http.Request) (int, bool) {
 }
 
 func readItemRequest(w http.ResponseWriter, r *http.Request) (dto.ItemRequest, bool) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	var request dto.ItemRequest
-	if err := decoder.Decode(&request); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid item JSON")
-		return dto.ItemRequest{}, false
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "expected one JSON object")
+	if !readJSON(w, r, &request) {
 		return dto.ItemRequest{}, false
 	}
 	return request, true
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err := decoder.Decode(target); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid item JSON")
+		return false
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		writeError(w, http.StatusBadRequest, "expected one JSON object")
+		return false
+	}
+	return true
 }
 
 func writeUseCaseError(w http.ResponseWriter, err error) {
