@@ -106,6 +106,12 @@ func (s *MySQLRepository) Update(ctx context.Context, item usecases.Item) error 
 	return requireMatchingItem(result)
 }
 
+func (s *MySQLRepository) UpdateStock(ctx context.Context, id, stock int) error {
+	const query = `UPDATE items SET stock=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`
+	_, err := s.db.ExecContext(ctx, query, stock, id)
+	return err
+}
+
 func (s *MySQLRepository) Delete(ctx context.Context, id int) error {
 	result, err := s.db.ExecContext(ctx, `DELETE FROM items WHERE id=?`, id)
 	if err != nil {
