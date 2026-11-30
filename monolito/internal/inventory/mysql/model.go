@@ -6,28 +6,28 @@ import (
 	"monolito/internal/inventory/usecases"
 )
 
-type itemRow struct {
-	id          int
-	code        string
-	title       string
-	description string
-	price       float64
-	stock       int
-	status      string
-	createdAt   sql.NullTime
-	updatedAt   sql.NullTime
+type ItemRow struct {
+	ID          int
+	Code        string
+	Title       string
+	Description string
+	Price       float64
+	Stock       int
+	Status      string
+	CreatedAt   sql.NullTime
+	UpdatedAt   sql.NullTime
 }
 
-func (row itemRow) item() usecases.Item {
+func (row ItemRow) Item() usecases.Item {
 	return usecases.Item{
-		ID:          row.id,
-		Code:        row.code,
-		Title:       row.title,
-		Description: row.description,
-		Price:       row.price,
-		Stock:       row.stock,
-		Status:      row.status,
-		CreatedAt:   row.createdAt.Time,
-		UpdatedAt:   row.updatedAt.Time,
+		ID:          row.ID,
+		Code:        row.Code,
+		Title:       row.Title,
+		Description: row.Description,
+		Price:       row.Price,
+		Stock:       row.Stock,
+		Status:      row.Status,
+		CreatedAt:   row.CreatedAt.Time,
+		UpdatedAt:   row.UpdatedAt.Time,
 	}
 }

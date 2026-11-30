@@ -1,4 +1,4 @@
-package mysql
+package inventory
 
 import (
 	"context"
@@ -9,10 +9,11 @@ import (
 
 	driver "github.com/go-sql-driver/mysql"
 
+	"monolito/internal/inventory/mysql"
 	"monolito/internal/inventory/usecases"
 )
 
-type Config struct {
+type MySQLConfig struct {
 	Host     string
 	Port     string
 	User     string
@@ -20,11 +21,11 @@ type Config struct {
 	Database string
 }
 
-type Store struct {
+type MySQLRepository struct {
 	db *sql.DB
 }
 
-func Open(ctx context.Context, config Config) (*Store, error) {
+func OpenMySQLRepository(ctx context.Context, config MySQLConfig) (*MySQLRepository, error) {
 	if config.Password == "" {
 		return nil, errors.New("MYSQL_PASSWORD must be set")
 	}
@@ -48,14 +49,14 @@ func Open(ctx context.Context, config Config) (*Store, error) {
 	if err := db.PingContext(ctx); err != nil {
 		return nil, fmt.Errorf("ping database: %w", errors.Join(err, db.Close()))
 	}
-	return &Store{db: db}, nil
+	return &MySQLRepository{db: db}, nil
 }
 
-func (s *Store) Close() error {
+func (s *MySQLRepository) Close() error {
 	return s.db.Close()
 }
 
-func (s *Store) Create(ctx context.Context, item usecases.Item) error {
+func (s *MySQLRepository) Create(ctx context.Context, item usecases.Item) error {
 	const query = `INSERT INTO items (code, title, description, price, stock, status) VALUES (?, ?, ?, ?, ?, ?)`
 	_, err := s.db.ExecContext(ctx, query,
 		item.Code, item.Title, item.Description, item.Price, item.Stock, item.Status,
@@ -63,7 +64,7 @@ func (s *Store) Create(ctx context.Context, item usecases.Item) error {
 	return err
 }
 
-func (s *Store) List(ctx context.Context) (map[int]usecases.Item, error) {
+func (s *MySQLRepository) List(ctx context.Context) (map[int]usecases.Item, error) {
 	const query = `
 		SELECT id, code, title, COALESCE(description, ''), COALESCE(price, 0),
 		       COALESCE(stock, 0), COALESCE(status, ''), created_at, updated_at
@@ -76,15 +77,15 @@ func (s *Store) List(ctx context.Context) (map[int]usecases.Item, error) {
 
 	items := make(map[int]usecases.Item)
 	for rows.Next() {
-		var row itemRow
+		var row mysql.ItemRow
 		err := rows.Scan(
-			&row.id, &row.code, &row.title, &row.description, &row.price,
-			&row.stock, &row.status, &row.createdAt, &row.updatedAt,
+			&row.ID, &row.Code, &row.Title, &row.Description, &row.Price,
+			&row.Stock, &row.Status, &row.CreatedAt, &row.UpdatedAt,
 		)
 		if err != nil {
 			return nil, err
 		}
-		items[row.id] = row.item()
+		items[row.ID] = row.Item()
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -92,7 +93,7 @@ func (s *Store) List(ctx context.Context) (map[int]usecases.Item, error) {
 	return items, nil
 }
 
-func (s *Store) Update(ctx context.Context, item usecases.Item) error {
+func (s *MySQLRepository) Update(ctx context.Context, item usecases.Item) error {
 	const query = `
 		UPDATE items SET code=?, title=?, description=?, price=?, stock=?, status=?, updated_at=CURRENT_TIMESTAMP
 		WHERE id=?`
@@ -105,7 +106,13 @@ func (s *Store) Update(ctx context.Context, item usecases.Item) error {
 	return requireMatchingItem(result)
 }
 
-func (s *Store) Delete(ctx context.Context, id int) error {
+func (s *MySQLRepository) UpdateStock(ctx context.Context, id, stock int) error {
+	const query = `UPDATE items SET stock=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`
+	_, err := s.db.ExecContext(ctx, query, stock, id)
+	return err
+}
+
+func (s *MySQLRepository) Delete(ctx context.Context, id int) error {
 	result, err := s.db.ExecContext(ctx, `DELETE FROM items WHERE id=?`, id)
 	if err != nil {
 		return err

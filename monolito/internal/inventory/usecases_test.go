@@ -1,17 +1,17 @@
-package usecases_test
+package inventory_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
+	"monolito/internal/inventory"
 	"monolito/internal/inventory/usecases"
-	"monolito/internal/inventory/memory"
 )
 
 func TestCreateItemAppliesInventoryRules(t *testing.T) {
 	ctx := context.Background()
-	useCases := usecases.New(memory.New())
+	useCases := inventory.NewUseCases(&repositoryStub{})
 
 	var invalid usecases.ValidationError
 	if err := useCases.CreateItem(ctx, usecases.Item{Title: "Cuaderno"}); !errors.As(err, &invalid) {
@@ -34,7 +34,7 @@ func TestCreateItemAppliesInventoryRules(t *testing.T) {
 
 func TestUpdateItemRejectsConflictingID(t *testing.T) {
 	ctx := context.Background()
-	useCases := usecases.New(memory.New())
+	useCases := inventory.NewUseCases(&repositoryStub{})
 	if err := useCases.CreateItem(ctx, usecases.Item{Code: "A", Title: "Original"}); err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package httpapi
+package inventory_test
 
 import (
 	"encoding/json"
@@ -8,12 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"monolito/internal/inventory/usecases"
-	"monolito/internal/inventory/memory"
+	"monolito/internal/inventory"
 )
 
 func TestInventoryLifecycle(t *testing.T) {
-	router := NewHandler(usecases.New(memory.New()))
+	router := inventory.NewHandler(inventory.NewUseCases(&repositoryStub{}))
 
 	steps := []struct {
 		name   string
@@ -67,7 +66,7 @@ func TestInventoryLifecycle(t *testing.T) {
 }
 
 func TestCreateRejectsInvalidInput(t *testing.T) {
-	router := NewHandler(usecases.New(memory.New()))
+	router := inventory.NewHandler(inventory.NewUseCases(&repositoryStub{}))
 	cases := []struct {
 		name string
 		body string
@@ -75,6 +74,7 @@ func TestCreateRejectsInvalidInput(t *testing.T) {
 		{name: "missing code", body: `{"title":"Example"}`},
 		{name: "blank title", body: `{"code":"A","title":" "}`},
 		{name: "multiple objects", body: `{"code":"A","title":"Example"} {}`},
+		{name: "invalid timestamp", body: `{"code":"A","title":"Example","created_at":"invalid"}`},
 		{name: "price exceeds schema range", body: `{"code":"A","title":"Example","price":100000000}`},
 		{name: "stock exceeds schema range", body: `{"code":"A","title":"Example","stock":2147483648}`},
 	}

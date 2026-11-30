@@ -19,7 +19,8 @@ type Item struct {
 	UpdatedAt   time.Time
 }
 
-func prepareItem(item Item) (Item, error) {
+// PrepareItem validates the writable item fields and rounds its price.
+func PrepareItem(item Item) (Item, error) {
 	if strings.TrimSpace(item.Code) == "" || strings.TrimSpace(item.Title) == "" {
 		return Item{}, ValidationError("code and title are required")
 	}
