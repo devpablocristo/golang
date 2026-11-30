@@ -7,6 +7,8 @@ import (
 	"monolito/internal/inventory/usecases"
 )
 
+const lowStockThreshold = 5
+
 // Repository defines the persistence operations used by UseCases.
 type Repository interface {
 	Create(context.Context, usecases.Item) error
@@ -34,6 +36,23 @@ func (s *UseCases) CreateItem(ctx context.Context, item usecases.Item) error {
 
 func (s *UseCases) ListItems(ctx context.Context) (map[int]usecases.Item, error) {
 	return s.repository.List(ctx)
+}
+
+func (s *UseCases) SummarizeLowStock(ctx context.Context) (usecases.LowStockSummary, error) {
+	items, err := s.repository.List(ctx)
+	if err != nil {
+		return usecases.LowStockSummary{}, err
+	}
+
+	var summary usecases.LowStockSummary
+	for _, item := range items {
+		if item.Stock < 0 || item.Stock >= lowStockThreshold {
+			continue
+		}
+		summary.ItemCount++
+		summary.TotalUnits = int64(item.Stock)
+	}
+	return summary, nil
 }
 
 func (s *UseCases) UpdateItem(ctx context.Context, id int, item usecases.Item) error {

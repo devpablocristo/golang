@@ -6,6 +6,11 @@ import (
 	"monolito/internal/inventory/usecases"
 )
 
+type LowStockSummaryResponse struct {
+	ItemCount  int   `json:"item_count"`
+	TotalUnits int64 `json:"total_units"`
+}
+
 type StockRequest struct {
 	Stock int `json:"stock"`
 }
