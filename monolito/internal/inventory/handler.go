@@ -16,6 +16,7 @@ import (
 type itemUseCases interface {
 	CreateItem(context.Context, usecases.Item) error
 	ListItems(context.Context) (map[int]usecases.Item, error)
+	SummarizeLowStock(context.Context) (usecases.LowStockSummary, error)
 	UpdateItem(context.Context, int, usecases.Item) error
 	UpdateStock(context.Context, int, int) error
 	DeleteItem(context.Context, int) error
@@ -29,6 +30,7 @@ type Handler struct {
 func NewHandler(useCases itemUseCases) *Handler {
 	h := &Handler{useCases: useCases, mux: http.NewServeMux()}
 	h.mux.HandleFunc("GET /items", h.list)
+	h.mux.HandleFunc("GET /items/low-stock", h.summarizeLowStock)
 	h.mux.HandleFunc("POST /items", h.create)
 	h.mux.HandleFunc("PUT /items/{id}", h.updateItem)
 	h.mux.HandleFunc("PATCH /items/{id}/stock", h.updateStock)
@@ -51,6 +53,18 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		response[id] = dto.NewItemResponse(item)
 	}
 	writeJSON(w, http.StatusOK, response)
+}
+
+func (h *Handler) summarizeLowStock(w http.ResponseWriter, r *http.Request) {
+	summary, err := h.useCases.SummarizeLowStock(r.Context())
+	if err != nil {
+		writeUseCaseError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, dto.LowStockSummaryResponse{
+		ItemCount:  summary.ItemCount,
+		TotalUnits: summary.TotalUnits,
+	})
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {

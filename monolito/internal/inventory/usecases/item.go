@@ -19,6 +19,11 @@ type Item struct {
 	UpdatedAt   time.Time
 }
 
+type LowStockSummary struct {
+	ItemCount  int
+	TotalUnits int64
+}
+
 // PrepareItem validates the writable item fields and rounds its price.
 func PrepareItem(item Item) (Item, error) {
 	if strings.TrimSpace(item.Code) == "" || strings.TrimSpace(item.Title) == "" {
